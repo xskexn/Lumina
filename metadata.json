@@ -1,0 +1,6 @@
+{
+  "name": "Screen Ring Light",
+  "description": "A low-power background screen ring light and border light overlay that draws over other apps to illuminate your face during video calls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
