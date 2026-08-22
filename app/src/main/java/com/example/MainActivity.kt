@@ -1,5 +1,6 @@
 package com.example
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -24,10 +25,12 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -157,6 +160,9 @@ fun RingLightDashboard(
     onRequestNotificationPermission: () -> Unit
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    var showQuickTourDialog by remember { mutableStateOf(false) }
 
     // Observe permission status reactively
     var hasOverlayPermission by remember {
@@ -191,7 +197,7 @@ fun RingLightDashboard(
         mutableIntStateOf(prefs.getInt("pref_light_size", if (lightType == "BORDER") 30 else 160))
     }
     var floatStyle by remember {
-        mutableStateOf(prefs.getString("pref_float_style", "DONUT") ?: "DONUT")
+        mutableStateOf(prefs.getString("pref_float_style", "SOLID") ?: "SOLID")
     }
 
     // Ensure the slider is sensitive to the current Light Type changes
@@ -224,40 +230,109 @@ fun RingLightDashboard(
         label = "pulseAlpha"
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .background(Color(planetaryDarkColor))
-    ) {
-        // Header Section
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Lumina",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    letterSpacing = (-0.5).sp,
-                    fontFamily = FontFamily.SansSerif
-                )
-                Text(
-                    text = "YOUR NIGHT LIGHT",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextSecondary,
-                    letterSpacing = 1.5.sp
+    if (showQuickTourDialog) {
+        QuickTourDialog(
+            onDismiss = { showQuickTourDialog = false }
+        )
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = true,
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerContainerColor = Color(0xFF202023),
+                drawerContentColor = Color.White,
+                modifier = Modifier.width(300.dp)
+            ) {
+                LuminaDrawerContent(
+                    onShareClick = {
+                        coroutineScope.launch { drawerState.close() }
+                        val sendIntent = Intent().apply {
+                            action = Intent.ACTION_SEND
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "Illuminate your video calls and selfies with Lumina - Screen & Ring Light Overlay for Android!"
+                            )
+                            type = "text/plain"
+                        }
+                        val shareIntent = Intent.createChooser(sendIntent, "Share Lumina")
+                        context.startActivity(shareIntent)
+                    },
+                    onQuickTourClick = {
+                        coroutineScope.launch { drawerState.close() }
+                        showQuickTourDialog = true
+                    },
+                    onContactUsClick = {
+                        coroutineScope.launch { drawerState.close() }
+                        val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                            data = Uri.parse("mailto:support@lumina.app?subject=Lumina%20Support%20%26%20Feedback")
+                        }
+                        try {
+                            context.startActivity(emailIntent)
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Contact: support@lumina.app", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    onExitClick = {
+                        coroutineScope.launch { drawerState.close() }
+                        (context as? Activity)?.finish()
+                    }
                 )
             }
         }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .background(Color(planetaryDarkColor))
+        ) {
+            // Header Section with Menu button on the top left
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 24.dp, top = 16.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = {
+                        coroutineScope.launch { drawerState.open() }
+                    },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("menu_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Menu,
+                        contentDescription = "Open menu",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Lumina",
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        letterSpacing = (-0.5).sp,
+                        fontFamily = FontFamily.SansSerif
+                    )
+                    Text(
+                        text = "YOUR NIGHT LIGHT",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextSecondary,
+                        letterSpacing = 1.5.sp
+                    )
+                }
+            }
 
         // Visual Realistic Interactive Preview Section
         Box(
@@ -384,7 +459,7 @@ fun RingLightDashboard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (isLightActive) "STOP RING LIGHT" else "START RING LIGHT",
+                    text = if (isLightActive) "STOP LUMINA" else "START LUMINA",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp
@@ -463,67 +538,6 @@ fun RingLightDashboard(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Sub-configurations for Floating Light
-            if (lightType == "FLOAT") {
-                Text(
-                    text = "Floating Ring Style",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(ContainerBackground)
-                        .padding(3.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(if (floatStyle == "DONUT") CardBackground else Color.Transparent)
-                            .clickable {
-                                floatStyle = "DONUT"
-                                updatePref("pref_float_style") { putString("pref_float_style", "DONUT") }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Hollow Ring (Donut)",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (floatStyle == "DONUT") Color.White else TextSecondary
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(if (floatStyle == "SOLID") CardBackground else Color.Transparent)
-                            .clickable {
-                                floatStyle = "SOLID"
-                                updatePref("pref_float_style") { putString("pref_float_style", "SOLID") }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Solid Circle Glow",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (floatStyle == "SOLID") Color.White else TextSecondary
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-            }
-
             // Brightness (Opacity) Slider
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -531,7 +545,7 @@ fun RingLightDashboard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Light Opacity / Brightness",
+                    text = "Brightness",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = TextPrimary
@@ -681,6 +695,7 @@ fun RingLightDashboard(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -712,12 +727,6 @@ fun PermissionBanner(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
-                )
-                Text(
-                    text = "Capable of rendering ring lights over Skype, Snapchat, WhatsApp, Instagram, and Camera.",
-                    fontSize = 12.sp,
-                    color = Color(0xFFC8E6C9),
-                    lineHeight = 16.sp
                 )
             }
         }
@@ -861,3 +870,264 @@ fun LuminaView(
         )
     }
 }
+
+@Composable
+fun LuminaDrawerContent(
+    onShareClick: () -> Unit,
+    onQuickTourClick: () -> Unit,
+    onContactUsClick: () -> Unit,
+    onExitClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF202023))
+    ) {
+        // Top Header Section with geometric angular artwork (matching reference design)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+                .drawBehind {
+                    // Dark geometric polygon background styling
+                    drawRect(Color(0xFF25252A))
+
+                    val path1 = Path().apply {
+                        moveTo(0f, 0f)
+                        lineTo(size.width * 0.85f, 0f)
+                        lineTo(size.width * 0.35f, size.height)
+                        lineTo(0f, size.height)
+                        close()
+                    }
+                    drawPath(path1, Color(0xFF2D2D34))
+
+                    val path2 = Path().apply {
+                        moveTo(size.width * 0.45f, 0f)
+                        lineTo(size.width, 0f)
+                        lineTo(size.width, size.height * 0.70f)
+                        lineTo(size.width * 0.15f, size.height)
+                        close()
+                    }
+                    drawPath(path2, Color(0xFF34343D).copy(alpha = 0.6f))
+
+                    val path3 = Path().apply {
+                        moveTo(size.width * 0.65f, 0f)
+                        lineTo(size.width, size.height * 0.30f)
+                        lineTo(size.width, size.height)
+                        lineTo(size.width * 0.50f, size.height)
+                        close()
+                    }
+                    drawPath(path3, Color(0xFF3C3C46).copy(alpha = 0.5f))
+                }
+                .padding(start = 24.dp, end = 20.dp, top = 48.dp, bottom = 20.dp),
+            contentAlignment = Alignment.BottomStart
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.NightsStay,
+                        contentDescription = null,
+                        tint = Color(0xFFFFB74D), // Golden Amber
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = "Lumina",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFFFB74D),
+                        letterSpacing = 0.5.sp
+                    )
+                }
+
+                Text(
+                    text = "Smart Screen & Lens Glow",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    letterSpacing = (-0.2).sp
+                )
+                Text(
+                    text = "Illuminates calls & selfies",
+                    fontSize = 12.sp,
+                    color = Color(0xFFB0B0B8)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Navigation Items
+        DrawerMenuItem(
+            icon = Icons.Rounded.Share,
+            title = "Share",
+            testTag = "drawer_item_share",
+            onClick = onShareClick
+        )
+
+        DrawerMenuItem(
+            icon = Icons.Rounded.Info,
+            title = "Quick Tour",
+            testTag = "drawer_item_quick_tour",
+            onClick = onQuickTourClick
+        )
+
+        DrawerMenuItem(
+            icon = Icons.Rounded.Email,
+            title = "Contact us",
+            testTag = "drawer_item_contact_us",
+            onClick = onContactUsClick
+        )
+
+        DrawerMenuItem(
+            icon = Icons.Rounded.Close,
+            title = "Exit",
+            testTag = "drawer_item_exit",
+            onClick = onExitClick
+        )
+    }
+}
+
+@Composable
+fun DrawerMenuItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+            .padding(horizontal = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = title,
+            tint = Color(0xFFD0D0D8),
+            modifier = Modifier.size(24.dp)
+        )
+        Text(
+            text = title,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White
+        )
+    }
+}
+
+@Composable
+fun QuickTourDialog(
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF26262A),
+        titleContentColor = Color.White,
+        textContentColor = Color(0xFFD0D0D8),
+        icon = {
+            Icon(
+                imageVector = Icons.Rounded.NightsStay,
+                contentDescription = null,
+                tint = Color(0xFFFFB74D),
+                modifier = Modifier.size(32.dp)
+            )
+        },
+        title = {
+            Text(
+                text = "Welcome to Lumina",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                QuickTourFeatureRow(
+                    icon = Icons.Rounded.CropFree,
+                    title = "Screen Border Light",
+                    description = "Draws a glowing border along your display perimeter to illuminate your face over Skype, WhatsApp, Meet, or FaceTime."
+                )
+                QuickTourFeatureRow(
+                    icon = Icons.Rounded.ControlCamera,
+                    title = "Draggable Lens Ring",
+                    description = "Position a compact glow light directly adjacent to your front-facing camera lens for targeted selfie fill light."
+                )
+                QuickTourFeatureRow(
+                    icon = Icons.Rounded.Tune,
+                    title = "Tone & Brightness",
+                    description = "Adjust light intensity and switch between warm amber, soft ivory, cool daylight, and vibrant tones."
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AccentColor,
+                    contentColor = Color(0xFF381E72)
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.testTag("quick_tour_got_it_button")
+            ) {
+                Text(
+                    text = "Got it",
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    )
+}
+
+@Composable
+fun QuickTourFeatureRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    description: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF34343A)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color(0xFFFFB74D),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = description,
+                fontSize = 12.sp,
+                color = Color(0xFFB0B0B8),
+                lineHeight = 16.sp
+            )
+        }
+    }
+}
+

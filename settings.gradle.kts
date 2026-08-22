@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Screen Ring Light"
+rootProject.name = "Lumina"
 
 include(":app")

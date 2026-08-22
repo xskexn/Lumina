@@ -129,7 +129,7 @@ class RingLightService : Service(), LifecycleOwner, SavedStateRegistryOwner, Vie
         lightColorHex = prefs.getString("pref_light_color_hex", "#FFFFFF") ?: "#FFFFFF"
         opacity = prefs.getFloat("pref_light_opacity", 0.8f)
         sizeDp = prefs.getInt("pref_light_size", if (lightType == "BORDER") 30 else 160)
-        floatStyle = prefs.getString("pref_float_style", "DONUT") ?: "DONUT"
+        floatStyle = prefs.getString("pref_float_style", "SOLID") ?: "SOLID"
         
         floatX = prefs.getInt("pref_float_x", 100)
         floatY = prefs.getInt("pref_float_y", 200)
@@ -153,7 +153,7 @@ class RingLightService : Service(), LifecycleOwner, SavedStateRegistryOwner, Vie
         )
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Screen Ring Light Active")
+            .setContentTitle("LUMINA Active")
             .setContentText("Illuminating your face. Tap to customize.")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setContentIntent(pendingIntent)
@@ -181,10 +181,10 @@ class RingLightService : Service(), LifecycleOwner, SavedStateRegistryOwner, Vie
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Screen Ring Light",
+                "LUMINA",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Keeps the screen ring light overlay active in the background."
+                description = "Keeps LUMINA light overlay active in the background."
             }
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(channel)
@@ -350,27 +350,14 @@ class RingLightService : Service(), LifecycleOwner, SavedStateRegistryOwner, Vie
                         )
                     }
             ) {
-                if (floatStyle == "DONUT") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Transparent)
-                            .border(
-                                width = (sizeDp / 4).dp,
-                                color = parsedColor.copy(alpha = opacity),
-                                shape = CircleShape
-                            )
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                color = parsedColor.copy(alpha = opacity),
-                                shape = CircleShape
-                            )
-                    )
-                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            color = parsedColor.copy(alpha = opacity),
+                            shape = CircleShape
+                        )
+                )
             }
         }
     }
